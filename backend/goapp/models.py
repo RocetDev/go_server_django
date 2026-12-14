@@ -92,6 +92,23 @@ class Room(TimeStampedModel):
         return f'Комната {self.code} ({self.status})'
 
 
+class RoomMessage(TimeStampedModel):
+    """Сообщение локального чата партии (виден только внутри комнаты).
+
+    Читать могут все (наблюдатели), писать - только участники партии
+    (чёрные/белые), проверяется во вьюхе.
+    """
+
+    room = models.ForeignKey(
+        Room, on_delete=models.CASCADE, related_name='messages'
+    )
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    text = models.TextField(max_length=500)
+
+    def __str__(self):
+        return f'[{self.room.code}] {self.user.username}: {self.text[:30]}'
+
+
 class ChatMessage(TimeStampedModel):
     """Сообщение общего чата.
 

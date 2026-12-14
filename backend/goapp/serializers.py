@@ -2,7 +2,7 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
-from goapp.models import ChatMessage, GameResult, UserProfile
+from goapp.models import ChatMessage, GameResult, RoomMessage, UserProfile
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -58,5 +58,16 @@ class ChatMessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatMessage
+        fields = ['id', 'username', 'text', 'created_at']
+        read_only_fields = ['id', 'username', 'created_at']
+
+
+class RoomMessageSerializer(serializers.ModelSerializer):
+    """Сообщение локального чата партии."""
+
+    username = serializers.CharField(source='user.username', read_only=True)
+
+    class Meta:
+        model = RoomMessage
         fields = ['id', 'username', 'text', 'created_at']
         read_only_fields = ['id', 'username', 'created_at']
