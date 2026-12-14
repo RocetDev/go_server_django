@@ -315,12 +315,14 @@ class ChatView(generics.ListCreateAPIView):
         return [AllowAny()]
 
     def get_queryset(self):
+        from django.conf import settings
         qs = ChatMessage.objects.select_related('user').order_by('-created_at')
         # ?after=<id> — инкрементальная подгрузка новых сообщений
         after = self.request.query_params.get('after')
         if after:
             qs = qs.filter(id__gt=after)
-        return qs[:100]
+        # только последние CHAT_HISTORY_LIMIT сообщений (настраивается в settings)
+        return qs[:getattr(settings, 'CHAT_HISTORY_LIMIT', 500)]
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

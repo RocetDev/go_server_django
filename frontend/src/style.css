@@ -91,5 +91,25 @@ p .danger { margin-right: 8px; }
 .error { color: #b00020; }
 .muted { color: #777; }
 
-.chat-list { max-height: 320px; overflow-y: auto; }
+/* скроллбокс чата фиксированной высоты */
+.chat-list {
+  height: 400px;
+  overflow-y: auto;
+  border: 1px solid #eee;
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: #fafaf7;
+}
 .chat-list p { margin: 4px 0; }
+
+/* маленький кружок цвета игрока в таблице счёта */
+.stone-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.stone-dot.black { background: radial-gradient(circle at 35% 35%, #666, #000); }
+.stone-dot.white { background: radial-gradient(circle at 35% 35%, #fff, #ccc); border: 1px solid #888; box-sizing: border-box; }

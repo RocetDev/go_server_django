@@ -23,8 +23,10 @@ onMounted(() => {
   refreshLobby()
   if (room.code) pollRoom()
   pollTimer = setInterval(() => {
+    // в комнате - опрос партии, в лобби - обновление списка комнат
     if (room.code) pollRoom()
-  }, 1500)
+    else refreshLobby()
+  }, room.code ? 1500 : 5000)
 })
 onUnmounted(() => clearInterval(pollTimer))
 
@@ -46,6 +48,7 @@ async function createRoom() {
 }
 
 async function joinRoom(code) {
+  if (!code) { error.value = 'Введите код комнаты'; return }
   busy.value = true
   error.value = ''
   try {
@@ -53,7 +56,8 @@ async function joinRoom(code) {
     enterRoom(code)
     await pollRoom()
   } catch (e) {
-    error.value = e.status === 401 ? 'Нужен вход в аккаунт' : e.message
+    error.value = e.status === 401 ? 'Нужен вход в аккаунт'
+      : e.status === 404 ? 'Комната не найдена' : e.message
   } finally { busy.value = false }
 }
 
@@ -137,7 +141,7 @@ const statusText = computed(() => {
     <p>
       <input v-model="joinCode" placeholder="Код комнаты" maxlength="4"
              style="text-transform: uppercase">
-      <button :disabled="busy || !joinCode" @click="joinRoom(joinCode.toUpperCase())">
+      <button :disabled="busy" @click="joinRoom(joinCode.trim().toUpperCase())">
         Войти по коду
       </button>
     </p>
@@ -162,17 +166,20 @@ const statusText = computed(() => {
 
     <div class="card" style="min-width: 250px">
       <p><b>Комната:</b> {{ room.code }}</p>
-      <p>
-        <span class="stone black" style="display:inline-block; vertical-align:middle"></span>
-        {{ room.data?.black || '...' }} (чёрные)
-        против
-        <span class="stone white" style="display:inline-block; vertical-align:middle"></span>
-        {{ room.data?.white || '...' }} (белые)
-      </p>
       <p><b>{{ statusText }}</b></p>
+      <table style="margin: 8px 0">
+        <tr>
+          <td><span class="stone-dot black"></span> {{ room.data?.black || '...' }}</td>
+          <td>{{ room.data?.captures?.b ?? 0 }}</td>
+        </tr>
+        <tr>
+          <td><span class="stone-dot white"></span> {{ room.data?.white || '...' }}</td>
+          <td>{{ room.data?.captures?.w ?? 0 }}</td>
+        </tr>
+      </table>
+      <p class="muted">Число справа - захваченные камни (очки) игрока.</p>
       <p v-if="room.data?.you">
         <b>Вы:</b> {{ room.data.you === 'black' ? 'чёрные' : 'белые' }}
-        <span v-if="!finished"> — ваши захваты: {{ room.data.you === 'black' ? room.data.captures.b : room.data.captures.w }}</span>
       </p>
       <p class="error" v-if="error">{{ error }}</p>
       <p class="muted" v-if="message">{{ message }}</p>

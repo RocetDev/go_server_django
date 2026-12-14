@@ -20,13 +20,21 @@ def create_board():
 
 
 def create_game_state():
+    board = create_board()
     return {
-        'board': create_board(),
+        'board': board,
         'turn': BLACK,
         'captures': {'b': 0, 'w': 0},
         'passes': 0,
         'finished': False,
+        # история позиций (строки доски) - нужна для правила ко
+        'positions': [_board_str(board)],
     }
+
+
+def _board_str(board):
+    """Доска одной строкой - для сравнения позиций (правило ко)."""
+    return ''.join(str(v) for row in board for v in row)
 
 
 def _neighbors(board, i, j):
@@ -65,7 +73,8 @@ def place_stone(state, i, j, color):
     """Применяет ход. Возвращает НОВЫЙ state или бросает ValueError.
 
     Правила: занятая клетка, не тот ход, захват групп без свободий,
-    запрет суицида. (Ко-правило упрощено и не проверяется.)
+    запрет суицида, простое ко (как в эталонной реализации: новый ход
+    не должен повторять позицию, которая была два хода назад).
     """
     if state.get('finished'):
         raise ValueError('Игра уже завершена')
@@ -96,6 +105,13 @@ def place_stone(state, i, j, color):
     if own_liberties == 0 and captured == 0:
         raise ValueError('Запрещённый ход: группа без свободий (суицид)')
 
+    # простое ко: нельзя повторять позицию двухходовой давности.
+    # positions[-1] - текущая позиция, positions[-2] - до последнего хода
+    positions = state.get('positions') or [_board_str(state['board'])]
+    new_str = _board_str(board)
+    if len(positions) >= 2 and new_str == positions[-2]:
+        raise ValueError('Правило ко: нельзя повторить предыдущую позицию')
+
     captures = dict(state['captures'])
     key = 'b' if color == BLACK else 'w'
     captures[key] += captured
@@ -106,6 +122,7 @@ def place_stone(state, i, j, color):
         'captures': captures,
         'passes': 0,
         'finished': False,
+        'positions': positions + [new_str],
     }
 
 
@@ -122,6 +139,7 @@ def do_pass(state, color):
         'captures': state['captures'],
         'passes': passes,
         'finished': passes >= 2,
+        'positions': state.get('positions', []),
     }
 
 
