@@ -145,3 +145,44 @@ def do_pass(state, color):
 
 def player_score(state, color):
     return state['captures']['b' if color == BLACK else 'w']
+
+
+def compute_territory(board):
+    """Территория (японский подсчёт): пустая область, окружённая камнями
+    только одного цвета, принадлежит этому цвету. Области, граничащие
+    с обоими цветами (или ни с чем), ничейные. Возвращает {BLACK: n, WHITE: n}.
+    """
+    size = len(board)
+    seen = [[False] * size for _ in range(size)]
+    territory = {BLACK: 0, WHITE: 0}
+    for si in range(size):
+        for sj in range(size):
+            if board[si][sj] != EMPTY or seen[si][sj]:
+                continue
+            # обход пустой области в ширину
+            stack, cells, borders = [(si, sj)], 0, set()
+            seen[si][sj] = True
+            while stack:
+                x, y = stack.pop()
+                cells += 1
+                for nx, ny in _neighbors(board, x, y):
+                    v = board[nx][ny]
+                    if v == EMPTY:
+                        if not seen[nx][ny]:
+                            seen[nx][ny] = True
+                            stack.append((nx, ny))
+                    else:
+                        borders.add(v)
+            if len(borders) == 1:
+                territory[borders.pop()] += cells
+    return territory
+
+
+def final_scores(state):
+    """Итоговый счёт партии: территория + захваченные камни (пленные).
+    Вызывается при завершении партии (два паса или сдача)."""
+    t = compute_territory(state['board'])
+    return {
+        'b': t[BLACK] + state['captures']['b'],
+        'w': t[WHITE] + state['captures']['w'],
+    }

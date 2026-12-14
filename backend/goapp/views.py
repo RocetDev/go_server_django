@@ -10,7 +10,7 @@ import secrets
 import string
 
 from django.contrib.auth.models import User
-from django.db.models import Q
+from django.db.models import Count, Max, Q
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -97,28 +97,28 @@ class LeaderboardView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        qs = GameResult.objects.filter(is_completed=True).select_related('user')
-
-        level = request.query_params.get('level')
-        if level:
-            qs = qs.filter(level=level)
-        date_after = request.query_params.get('after')
-        if date_after:
-            qs = qs.filter(created_at__date__gte=date_after)
-        date_before = request.query_params.get('before')
-        if date_before:
-            qs = qs.filter(created_at__date__lte=date_before)
-
-        qs = qs.order_by('-score', 'created_at')[:100]
-        data = []
-        for rank, r in enumerate(qs, start=1):
-            data.append({
+        # один игрок - одна строка: лучший результат, число партий,
+        # дата последней завершённой партии
+        qs = (
+            GameResult.objects.filter(is_completed=True)
+            .values('user__username')
+            .annotate(
+                best=Max('score'),
+                games=Count('id'),
+                last=Max('created_at'),
+            )
+            .order_by('-best', 'last')[:100]
+        )
+        data = [
+            {
                 'rank': rank,
-                'username': r.user.username,
-                'score': r.score,
-                'level': r.level,
-                'date_achieved': r.created_at,
-            })
+                'username': row['user__username'],
+                'score': row['best'],
+                'games': row['games'],
+                'date_achieved': row['last'],
+            }
+            for rank, row in enumerate(qs, start=1)
+        ]
         return Response(data)
 
 
@@ -142,19 +142,19 @@ def _room_payload(room, user):
 
 
 def _finish_room(room):
-    """Записывает результаты обоих игроков в таблицу лидеров."""
+    """Завершает партию: считает итоговые очки (территория + пленные)
+    и записывает результаты обоих игроков в таблицу лидеров."""
+    gs = room.game_state
+    # итоговые очки сохраняются в состоянии партии
+    gs['scores'] = go_rules.final_scores(gs)
     room.status = 'finished'
     room.save()
-    gs = room.game_state
-    for user, color, key in (
-        (room.black, go_rules.BLACK, 'b'),
-        (room.white, go_rules.WHITE, 'w'),
-    ):
+    for user, key in ((room.black, 'b'), (room.white, 'w')):
         if user:
             GameResult.objects.create(
                 user=user,
                 game_state=gs,
-                score=gs['captures'][key],
+                score=gs['scores'][key],
                 level='easy',
                 is_completed=True,
             )

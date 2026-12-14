@@ -26,12 +26,13 @@ onMounted(load)
 
     <table v-if="rows.length">
       <tr>
-        <th>Место</th><th>Игрок</th><th>Очки</th><th>Дата</th>
+        <th>Место</th><th>Игрок</th><th>Лучший счёт</th><th>Партий</th><th>Последняя</th>
       </tr>
-      <tr v-for="r in rows" :key="r.rank + r.username">
+      <tr v-for="r in rows" :key="r.username">
         <td>{{ r.rank }}</td>
         <td>{{ r.username }}</td>
         <td>{{ r.score }}</td>
+        <td>{{ r.games }}</td>
         <td>{{ new Date(r.date_achieved).toLocaleDateString() }}</td>
       </tr>
     </table>

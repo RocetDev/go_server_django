@@ -196,7 +196,8 @@ const statusText = computed(() => {
         <button @click="confirmResign = false">Нет</button>
       </p>
       <p v-if="finished" class="muted">
-        Итог по захватам: чёрные {{ room.data?.captures.b }} : {{ room.data?.captures.w }} белые.
+        Итог (территория + пленные): чёрные {{ room.data?.scores?.b ?? '-' }} :
+        {{ room.data?.scores?.w ?? '-' }} белые.
         Результаты записаны в таблицу лидеров.
       </p>
       <p><button @click="backToLobby">В лобби</button></p>
