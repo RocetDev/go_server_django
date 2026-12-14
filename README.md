@@ -31,7 +31,11 @@
 docker compose up --build
 ```
 
-- Frontend: http://localhost:8080
+Docker-сборка двухэтапная: Vue собирается в первом этапе (node), готовые
+ассеты копируются в образ backend'а и раздаются Django через whitenoise —
+nginx не используется, всё отдаёт один контейнер:
+
+- Игра: http://localhost:8080
 - Админка: http://localhost:8080/admin/
 
 ## Запуск без Docker (для разработки)
@@ -58,8 +62,8 @@ hostname -I                        # узнать свой IP, например 
 # на другом устройстве открыть: http://192.168.1.5:8080
 ```
 
-Ничего дополнительно настраивать не нужно: nginx передаёт Django заголовок
-`Host` с портом (CSRF-проверка админки проходит), а LAN-адрес автоматически
+Ничего дополнительно настраивать не нужно: Django получает корректный
+заголовок `Host` (CSRF-проверка админки проходит), а LAN-адрес автоматически
 добавляется в `CSRF_TRUSTED_ORIGINS`. Если порт 8080 закрыт файрволом,
 откройте его: `sudo ufw allow 8080/tcp`.
 
@@ -71,7 +75,7 @@ runserver 0.0.0.0:8000` — тогда игра доступна по `http://<I
 ```
 backend/          Django: config/ (настройки), goapp/ (модели, API, админка)
 frontend/         Vue 3 + Vite: экраны игры, лидеров, профиля, чата
-docker-compose.yml  PostgreSQL + backend + frontend(nginx)
+docker-compose.yml  PostgreSQL + backend (собирает Vue внутри Dockerfile)
 ```
 
 ## Модели данных
