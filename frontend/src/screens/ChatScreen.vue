@@ -69,7 +69,7 @@ onUnmounted(() => clearInterval(timer))
       <p v-if="!messages.length" class="muted">Сообщений пока нет.</p>
       <p v-for="m in messages" :key="m.id">
         <b>{{ m.username }}:</b> {{ m.text }}
-        <span class="muted">{{ new Date(m.created_at).toLocaleTimeString() }}</span>
+        <span class="muted">{{ new Date(m.created_at).toLocaleTimeString('ru-RU') }}</span>
       </p>
     </div>
 

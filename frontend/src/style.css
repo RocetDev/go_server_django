@@ -1,6 +1,8 @@
 /* Общие стили игры "Го" */
 * { box-sizing: border-box; }
 
+html { background: #f4f1ea; }
+
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
@@ -8,7 +10,11 @@ body {
   color: #2b2b2b;
 }
 
-#app { max-width: 900px; margin: 0 auto; padding: 16px; }
+#app { max-width: 1180px; margin: 0 auto; padding: 16px; }
+
+/* загрузка файлов не должна вылезать за карточку */
+input[type='file'] { max-width: 100%; }
+.card label { display: inline-block; margin-bottom: 4px; }
 
 /* шапка */
 .topbar {
@@ -64,6 +70,7 @@ body {
 
 table { border-collapse: collapse; }
 td, th { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: left; }
+table button { white-space: nowrap; }
 
 /* доска (SVG): камни на пересечениях линий, стили из эталонной реализации */
 .goban {

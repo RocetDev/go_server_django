@@ -33,7 +33,7 @@ onMounted(load)
         <td>{{ r.username }}</td>
         <td>{{ r.score }}</td>
         <td>{{ r.games }}</td>
-        <td>{{ new Date(r.date_achieved).toLocaleDateString() }}</td>
+        <td>{{ new Date(r.date_achieved).toLocaleDateString('ru-RU') }}</td>
       </tr>
     </table>
     <p v-else class="muted">Пока нет завершённых партий.</p>
