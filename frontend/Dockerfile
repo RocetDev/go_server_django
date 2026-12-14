@@ -3,7 +3,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci || npm install
 COPY . .
-RUN npm run build
+# в контейнере собираем в dist/ (а не в backend/static, как для Django)
+RUN VITE_OUT_DIR=dist VITE_BASE=/ npm run build
 
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
