@@ -13,9 +13,7 @@ services:
       retries: 10
 
   backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
+    build: ./backend
     environment:
       SECRET_KEY: "change-me-in-production"
       DEBUG: "0"
@@ -27,11 +25,20 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      # Django раздаёт и API, и собранный Vue-фронтенд
-      - "8080:8000"
+    expose:
+      - "8000"
     volumes:
       - media:/app/media
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      # единая точка входа: статику отдаёт node, /api проксируется на Django
+      - "8080:80"
+    depends_on:
+      - backend
 
 volumes:
   pgdata:

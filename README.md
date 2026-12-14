@@ -31,9 +31,13 @@
 docker compose up --build
 ```
 
-Docker-сборка двухэтапная: Vue собирается в первом этапе (node), готовые
-ассеты копируются в образ backend'а и раздаются Django через whitenoise —
-nginx не используется, всё отдаёт один контейнер:
+Три контейнера; nginx не используется:
+
+- `db` — PostgreSQL;
+- `backend` — Django (API, админка, статику админки раздаёт whitenoise);
+- `frontend` — собранный Vue, раздаёт его крошечный node-сервер
+  (`server.js`, без зависимостей), он же проксирует `/api`, `/admin`,
+  `/media`, `/static` на backend.
 
 - Игра: http://localhost:8080
 - Админка: http://localhost:8080/admin/
@@ -74,8 +78,8 @@ runserver 0.0.0.0:8000` — тогда игра доступна по `http://<I
 
 ```
 backend/          Django: config/ (настройки), goapp/ (модели, API, админка)
-frontend/         Vue 3 + Vite: экраны игры, лидеров, профиля, чата
-docker-compose.yml  PostgreSQL + backend (собирает Vue внутри Dockerfile)
+frontend/         Vue 3 + Vite: экраны игры, сервер.js для раздачи и прокси
+docker-compose.yml  PostgreSQL + backend + frontend (3 контейнера)
 ```
 
 ## Модели данных
