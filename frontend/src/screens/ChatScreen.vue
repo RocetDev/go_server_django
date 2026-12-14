@@ -63,7 +63,7 @@ onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-  <div class="card" style="max-width: 560px">
+  <div class="card">
     <h2>Общий чат</h2>
     <div class="chat-list" ref="listEl">
       <p v-if="!messages.length" class="muted">Сообщений пока нет.</p>

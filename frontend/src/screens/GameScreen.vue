@@ -131,7 +131,7 @@ const statusText = computed(() => {
 
 <template>
   <!-- ===== Лобби ===== -->
-  <div v-if="!room.code" class="card" style="max-width: 480px">
+  <div v-if="!room.code" class="card">
     <h2>Комнаты</h2>
     <p>
       <button class="primary" :disabled="busy" @click="createRoom">

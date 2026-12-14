@@ -37,7 +37,7 @@ async function save() {
 </script>
 
 <template>
-  <div class="card" style="max-width: 460px">
+  <div class="card">
     <h2>Профиль: {{ auth.user?.username }}</h2>
     <p>
       <img v-if="auth.user?.avatar" :src="auth.user.avatar"

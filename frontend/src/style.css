@@ -10,27 +10,56 @@ body {
 
 #app { max-width: 900px; margin: 0 auto; padding: 16px; }
 
-nav.tabs {
+/* шапка */
+.topbar {
   display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
   flex-wrap: wrap;
+  gap: 8px;
 }
-nav.tabs button {
-  padding: 8px 14px;
-  border: 1px solid #999;
-  background: #fff;
-  border-radius: 6px;
-  cursor: pointer;
+.topbar h1 { margin: 0; font-size: 24px; }
+
+/* сетка одной страницы:
+   слева (широкая) игра + профиль, справа (узкая) чат + рейтинг */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'game    chat'
+    'profile rating';
+  gap: 14px;
+  align-items: start;
 }
-nav.tabs button.active { background: #2b2b2b; color: #fff; }
+.area-game    { grid-area: game; }
+.area-chat    { grid-area: chat; }
+.area-profile { grid-area: profile; }
+.area-rating  { grid-area: rating; }
+
+.panel { min-width: 0; }
+.panel h2 { margin-top: 0; }
+
+/* адаптив: на узких экранах (телефон) — одна колонка */
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'game'
+      'chat'
+      'profile'
+      'rating';
+  }
+}
+
+/* доска масштабируется под ширину блока */
+.panel .goban { max-width: 100%; }
 
 .card {
   background: #fff;
   border: 1px solid #ddd;
   border-radius: 8px;
   padding: 16px;
-  margin-bottom: 16px;
 }
 
 table { border-collapse: collapse; }
@@ -99,6 +128,11 @@ p .danger { margin-right: 8px; }
   border-radius: 6px;
   padding: 8px 12px;
   background: #fafaf7;
+}
+
+/* на телефоне чат пониже, чтобы не занимал весь экран */
+@media (max-width: 900px) {
+  .chat-list { height: 260px; }
 }
 .chat-list p { margin: 4px 0; }
 

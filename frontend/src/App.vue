@@ -1,52 +1,57 @@
 <script setup>
-/** Корневой компонент: навигация по экранам + проверка доступа. */
-import { ref } from 'vue'
+/**
+ * Всё приложение на одной странице. Сетка:
+ *
+ *   +--------+------+
+ *   |  game  | chat |
+ *   +--------+------+
+ *   | profile| rate |
+ *   +--------+------+
+ *
+ * слева (широкая колонка): комнаты/игра, под ними профиль;
+ * справа (узкая): чат, под ним рейтинг.
+ * На экранах уже 900px блоки складываются в одну колонку (адаптив).
+ * Гость видит все блоки, но вместо профиля — форму входа.
+ */
 import { auth, initAuth, logout } from './auth.js'
-import LoginScreen from './screens/LoginScreen.vue'
 import GameScreen from './screens/GameScreen.vue'
 import LeaderboardScreen from './screens/LeaderboardScreen.vue'
 import ProfileScreen from './screens/ProfileScreen.vue'
 import ChatScreen from './screens/ChatScreen.vue'
+import LoginScreen from './screens/LoginScreen.vue'
 
 initAuth() // подтягиваем профиль по сохранённому токену
-
-const screen = ref('leaderboard')
-
-// гости видят только лидерборд и чат (read-only)
-function canSee(name) {
-  if (name === 'leaderboard' || name === 'chat') return true
-  return !!auth.user
-}
-
-function go(name) {
-  if (!canSee(name)) { screen.value = 'login'; return }
-  screen.value = name
-}
-
-function onLoggedOut() {
-  logout()
-  screen.value = 'leaderboard'
-}
 </script>
 
 <template>
-  <h1>Го <span class="muted">— браузерная игра</span></h1>
-
-  <nav class="tabs">
-    <button :class="{ active: screen === 'game' }" @click="go('game')">Игра</button>
-    <button :class="{ active: screen === 'leaderboard' }" @click="go('leaderboard')">Лидеры</button>
-    <button :class="{ active: screen === 'chat' }" @click="go('chat')">Чат</button>
-    <button v-if="auth.user" :class="{ active: screen === 'profile' }" @click="go('profile')">Профиль</button>
-    <span v-if="auth.user" class="muted" style="align-self:center">
+  <header class="topbar">
+    <h1>Го <span class="muted">— браузерная игра</span></h1>
+    <span v-if="auth.user" class="muted">
       {{ auth.user.username }}
-      <button @click="onLoggedOut">Выйти</button>
+      <button @click="logout()">Выйти</button>
     </span>
-    <button v-else :class="{ active: screen === 'login' }" @click="go('login')">Войти</button>
-  </nav>
+  </header>
 
-  <LoginScreen v-if="screen === 'login'" @logged="go('game')" />
-  <GameScreen v-else-if="screen === 'game'" />
-  <LeaderboardScreen v-else-if="screen === 'leaderboard'" />
-  <ProfileScreen v-else-if="screen === 'profile'" />
-  <ChatScreen v-else-if="screen === 'chat'" />
+  <div class="layout">
+    <!-- левая колонка: игра (комнаты) -->
+    <section class="panel area-game">
+      <GameScreen />
+    </section>
+
+    <!-- правая колонка: чат -->
+    <aside class="panel area-chat">
+      <ChatScreen />
+    </aside>
+
+    <!-- левая колонка, ниже: профиль (или вход) -->
+    <section class="panel area-profile">
+      <LoginScreen v-if="!auth.user" />
+      <ProfileScreen v-else />
+    </section>
+
+    <!-- правая колонка, ниже: рейтинг -->
+    <aside class="panel area-rating">
+      <LeaderboardScreen />
+    </aside>
+  </div>
 </template>

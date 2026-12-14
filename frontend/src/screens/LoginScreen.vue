@@ -27,7 +27,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="card" style="max-width: 380px">
+  <div class="card">
     <h2>{{ mode === 'login' ? 'Вход' : 'Регистрация' }}</h2>
 
     <form @submit.prevent="submit">
