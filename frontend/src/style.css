@@ -22,10 +22,10 @@ body {
 .topbar h1 { margin: 0; font-size: 24px; }
 
 /* сетка одной страницы:
-   слева (широкая) игра + профиль, справа (узкая) чат + рейтинг */
+   слева (узкая) игра + профиль, справа (широкая) чат + рейтинг */
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr);
   grid-template-areas:
     'game    chat'
     'profile rating';
