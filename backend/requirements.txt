@@ -1,0 +1,8 @@
+django>=6.1.4
+djangorestframework>=3.18.3
+djangorestframework-simplejwt
+psycopg2-binary
+openpyxl
+gunicorn
+whitenoise
+pillow
