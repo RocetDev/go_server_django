@@ -81,25 +81,6 @@ table button { white-space: nowrap; }
   filter: drop-shadow(0 6px 16px rgba(60, 40, 10, .25));
 }
 
-/* блок партии: доска слева, инфо+чат справа; на телефоне в столбик */
-.room-layout {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  flex-wrap: wrap;
-}
-.board-col { flex: 1 1 340px; min-width: 0; }
-.room-side {
-  flex: 0 1 300px;
-  min-width: 240px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-/* чат партии пониже, чем общий */
-.room-chat-list { height: 240px; }
-
 .goban .grid {
   stroke: #5b4318;
   stroke-width: 1;
@@ -156,10 +137,9 @@ p .danger { margin-right: 8px; }
   background: #fafaf7;
 }
 
-/* на телефоне чаты пониже, чтобы не занимали весь экран */
+/* на телефоне чат пониже, чтобы не занимал весь экран */
 @media (max-width: 900px) {
   .chat-list { height: 260px; }
-  .room-chat-list { height: 180px; }
 }
 .chat-list p { margin: 4px 0; }
 

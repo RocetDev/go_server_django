@@ -18,19 +18,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from goapp import go_rules
-from goapp.models import (
-    ChatMessage,
-    GameResult,
-    Room,
-    RoomMessage,
-    UserProfile,
-)
+from goapp.models import ChatMessage, GameResult, Room, UserProfile
 from goapp.serializers import (
     ChatMessageSerializer,
     GameResultSerializer,
     PublicProfileSerializer,
     RegisterSerializer,
-    RoomMessageSerializer,
     UserProfileSerializer,
 )
 
@@ -288,46 +281,6 @@ class RoomViewSet(viewsets.GenericViewSet):
         room.game_state['finished'] = True
         _finish_room(room)
         return Response(_room_payload(room, request.user))
-
-    @action(detail=True, methods=['get', 'post'])
-    def chat(self, request, pk=None):
-        """Локальный чат партии.
-
-        GET  /api/rooms/<code>/chat/ - читать могут все (и гости),
-        POST - только участники партии (чёрные/белые).
-        """
-        try:
-            room = Room.objects.get(code=pk)
-        except Room.DoesNotExist:
-            return Response({'detail': 'Комната не найдена'},
-                            status=status.HTTP_404_NOT_FOUND)
-
-        if request.method == 'POST':
-            if not request.user.is_authenticated:
-                return Response({'detail': 'Нужен вход в аккаунт'},
-                                status=status.HTTP_401_UNAUTHORIZED)
-            if request.user.id not in (room.black_id, room.white_id):
-                return Response(
-                    {'detail': 'Писать в чат партии могут только её участники'},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-            text = str(request.data.get('text', '')).strip()[:500]
-            if not text:
-                return Response({'detail': 'Пустое сообщение'},
-                                status=status.HTTP_400_BAD_REQUEST)
-            msg = RoomMessage.objects.create(room=room, user=request.user,
-                                             text=text)
-            return Response(RoomMessageSerializer(msg).data,
-                            status=status.HTTP_201_CREATED)
-
-        # GET: последние сообщения, ?after=<id> для инкрементальной догрузки
-        from django.conf import settings
-        qs = room.messages.select_related('user').order_by('-created_at')
-        after = request.query_params.get('after')
-        if after:
-            qs = qs.filter(id__gt=after)
-        limit = getattr(settings, 'CHAT_HISTORY_LIMIT', 500)
-        return Response(RoomMessageSerializer(qs[:limit], many=True).data)
 
     def _get_player_room(self, request, code):
         """Возвращает комнату, если запрос идёт от её участника,

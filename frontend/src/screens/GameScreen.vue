@@ -10,7 +10,6 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api.js'
 import { room, enterRoom, leaveRoom } from '../room.js'
 import GoBoard from '../components/GoBoard.vue'
-import RoomChat from '../components/RoomChat.vue'
 
 const lobby = ref({ waiting: [], mine: null })
 const joinCode = ref('')
@@ -161,14 +160,11 @@ const statusText = computed(() => {
     <p class="error" v-if="error">{{ error }}</p>
   </div>
 
-  <!-- ===== Партия: доска слева, инфо + чат партии справа ===== -->
-  <div v-else class="room-layout">
-    <div class="board-col">
-      <GoBoard :board="board" @place="click" />
-    </div>
+  <!-- ===== Партия ===== -->
+  <div v-else style="display:flex; gap: 20px; flex-wrap: wrap">
+    <GoBoard :board="board" @place="click" />
 
-    <div class="room-side">
-    <div class="card">
+    <div class="card" style="min-width: 250px">
       <p><b>Комната:</b> {{ room.code }}</p>
       <p><b>{{ statusText }}</b></p>
       <table style="margin: 8px 0">
@@ -206,12 +202,5 @@ const statusText = computed(() => {
       </p>
       <p><button @click="backToLobby">В лобби</button></p>
     </div>
-
-    <div class="card">
-      <h3 style="margin-top: 0">Чат партии</h3>
-      <RoomChat :key="room.code" :code="room.code"
-                :can-write="!!room.data?.you && !finished" />
-    </div>
-    </div><!-- /room-side -->
   </div>
 </template>
