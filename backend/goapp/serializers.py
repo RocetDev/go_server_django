@@ -10,6 +10,21 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
     username = serializers.CharField(source='user.username', read_only=True)
 
+    def get_avatar(self, obj):
+        """Относительный путь к аватару (/media/...).
+
+        Абсолютный URL (с host из запроса) ломает картинку, когда сайт
+        открывают не с localhost, а по IP из локальной сети: браузер
+        искал бы файл на 'localhost' и показывал битую ссылку.
+        """
+        if not obj.avatar:
+            return None
+        url = obj.avatar.url
+        # гарантируем ведущий слэш: '/media/...' (работает с любого хоста)
+        return url if url.startswith('/') else '/' + url
+
+    avatar = serializers.SerializerMethodField()
+
     class Meta:
         model = UserProfile
         fields = ['id', 'username', 'avatar', 'bio', 'date_of_birth']
