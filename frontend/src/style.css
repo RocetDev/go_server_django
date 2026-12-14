@@ -118,6 +118,20 @@ button.primary {
   cursor: pointer;
 }
 button.primary:disabled { background: #9bbfa8; cursor: default; }
+
+/* деструктивные действия - красные и подальше от основных кнопок */
+button.danger {
+  padding: 7px 14px;
+  background: #fff;
+  color: #b00020;
+  border: 1px solid #b00020;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.danger:hover { background: #b00020; color: #fff; }
+button.danger + button { margin-left: 8px; }
+
+p .danger { margin-right: 8px; }
 .error { color: #b00020; }
 .muted { color: #777; }
 

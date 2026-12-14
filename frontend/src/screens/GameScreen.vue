@@ -16,6 +16,7 @@ const joinCode = ref('')
 const error = ref('')
 const message = ref('')
 const busy = ref(false)
+const confirmResign = ref(false)
 let pollTimer = null
 
 onMounted(() => {
@@ -95,7 +96,12 @@ async function doPass() {
   } catch (e) { error.value = e.message }
 }
 
+function askResign() {
+  confirmResign.value = true
+}
+
 async function doResign() {
+  confirmResign.value = false
   error.value = ''
   try {
     room.data = await api(`/api/rooms/${room.code}/resign/`, { method: 'POST' })
@@ -173,7 +179,14 @@ const statusText = computed(() => {
 
       <p v-if="!finished && room.data?.you">
         <button class="primary" :disabled="!yourTurn" @click="doPass">Пас</button>
-        <button @click="doResign">Сдаться</button>
+      </p>
+      <p v-if="!finished && room.data?.you" style="margin-top: 16px">
+        <button class="danger" @click="askResign">Сдаться</button>
+      </p>
+      <p v-if="confirmResign" class="error">
+        Точно сдаться? Партия завершится, соперник победит.
+        <button class="danger" @click="doResign">Да, сдаюсь</button>
+        <button @click="confirmResign = false">Нет</button>
       </p>
       <p v-if="finished" class="muted">
         Итог по захватам: чёрные {{ room.data?.captures.b }} : {{ room.data?.captures.w }} белые.
