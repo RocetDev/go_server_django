@@ -43,17 +43,25 @@ td, th { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: left; }
   box-shadow: 0 2px 8px rgba(0,0,0,.25);
 }
 .go-board td {
-  width: 34px;
-  height: 34px;
+  width: 48px;
+  height: 48px;
   border: 1px solid #8a6d2f;
   padding: 0;
   position: relative;
 }
-.stone {
-  width: 28px;
-  height: 28px;
+.go-board td:hover::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
   border-radius: 50%;
-  margin: 2px auto;
+  background: rgba(0, 0, 0, .25);
+  pointer-events: none;
+}
+.stone {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  margin: 3px auto;
 }
 .stone.black { background: radial-gradient(circle at 35% 35%, #666, #000); }
 .stone.white { background: radial-gradient(circle at 35% 35%, #fff, #ccc); border: 1px solid #888; }
