@@ -18,3 +18,7 @@ backend/media/
 # Локальная БД Postgres из docker-compose
 pgdata/
 .env
+
+# скриншоты/локальные файлы
+image*.png
+*.png
