@@ -112,6 +112,30 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# ---------------------------------------------------------------------------
+# CSRF-доверенные origins: нужны для POST-форм (например, вход в админку),
+# когда сайт открывают не с localhost, а по IP из локальной сети.
+# IP определяется автоматически, дополнительно можно передать через
+# переменную окружения CSRF_TRUSTED_ORIGINS (через запятую).
+# ---------------------------------------------------------------------------
+_extra_origins = [
+    o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if o.strip()
+]
+try:
+    import socket
+    _s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    _s.connect(('8.8.8.8', 80))          # не отправляет пакетов, только маршрутизация
+    _lan_ip = _s.getsockname()[0]
+    _s.close()
+    # 8080 - фронтенд через nginx в docker, 8000 - runserver без docker
+    _extra_origins += [f'http://{_lan_ip}:8080', f'http://{_lan_ip}:8000']
+except OSError:
+    pass
+CSRF_TRUSTED_ORIGINS = _extra_origins or [
+    'http://localhost:8080', 'http://127.0.0.1:8080',
+]
+
 # --- Django REST Framework ---------------------------------------------------
 REST_FRAMEWORK = {
     # аутентификация только по JWT
