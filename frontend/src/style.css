@@ -1,0 +1,81 @@
+/* Общие стили игры "Го" */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #f4f1ea;
+  color: #2b2b2b;
+}
+
+#app { max-width: 900px; margin: 0 auto; padding: 16px; }
+
+nav.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+nav.tabs button {
+  padding: 8px 14px;
+  border: 1px solid #999;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+nav.tabs button.active { background: #2b2b2b; color: #fff; }
+
+.card {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+table { border-collapse: collapse; }
+td, th { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: left; }
+
+/* доска */
+.go-board {
+  border-collapse: collapse;
+  background: #dcb35c;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+.go-board td {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #8a6d2f;
+  padding: 0;
+  position: relative;
+}
+.stone {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  margin: 2px auto;
+}
+.stone.black { background: radial-gradient(circle at 35% 35%, #666, #000); }
+.stone.white { background: radial-gradient(circle at 35% 35%, #fff, #ccc); border: 1px solid #888; }
+td.playable { cursor: pointer; }
+
+input, select, textarea {
+  padding: 6px 8px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  font: inherit;
+}
+button.primary {
+  padding: 8px 14px;
+  background: #1a6b3c;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.primary:disabled { background: #9bbfa8; cursor: default; }
+.error { color: #b00020; }
+.muted { color: #777; }
+
+.chat-list { max-height: 320px; overflow-y: auto; }
+.chat-list p { margin: 4px 0; }
