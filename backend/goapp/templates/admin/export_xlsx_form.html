@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h2>Экспорт игровых сессий в XLSX</h2>
+  <p>Выбрано сессий: {{ ids }}</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="ids" value="{{ ids }}">
+    <fieldset>
+      <legend>Поля для выгрузки</legend>
+      {% for value, label in fields %}
+        <div>
+          <label>
+            <input type="checkbox" name="fields" value="{{ value }}"
+                   {% if forloop.first %}checked{% endif %}>
+            {{ label }}
+          </label>
+        </div>
+      {% endfor %}
+    </fieldset>
+    <input type="submit" value="Скачать XLSX" class="default">
+  </form>
+{% endblock %}
