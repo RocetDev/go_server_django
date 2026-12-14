@@ -1,162 +1,191 @@
 <script setup>
 /**
- * Экран игры: доска 9x9, ходы кликом, пас, сохранение/загрузка.
- * Игрок всегда играет чёрными против "белых" (второй игрок делает ход
- * вручную с того же устройства либо белые просто пасуют).
+ * Экран игры: лобби (список комнат, создание, вход по коду) и
+ * сама партия в комнате мультиплеера.
+ *
+ * Создатель комнаты играет чёрными, второй участник — белыми.
+ * Состояние доски опрашивается у сервера раз в 1.5 секунды.
  */
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api.js'
-import { BLACK, WHITE, createGameState, pass, placeStone, playerScore } from '../go.js'
+import { room, enterRoom, leaveRoom } from '../room.js'
 
-const state = reactive(createGameState('easy'))
+const lobby = ref({ waiting: [], mine: null })
+const joinCode = ref('')
 const error = ref('')
-const timePlayed = ref(0)
-const busy = ref(false)
 const message = ref('')
-
-let timer = null
-
-const humanColor = BLACK // человек играет чёрными
-const myScore = computed(() => playerScore(state, humanColor))
+const busy = ref(false)
+let pollTimer = null
 
 onMounted(() => {
-  timer = setInterval(() => {
-    if (!state.finished) timePlayed.value++
-  }, 1000)
+  refreshLobby()
+  if (room.code) pollRoom()
+  pollTimer = setInterval(() => {
+    if (room.code) pollRoom()
+  }, 1500)
 })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => clearInterval(pollTimer))
 
-function newGame() {
-  Object.assign(state, createGameState(state.level))
-  timePlayed.value = 0
-  error.value = ''
-  message.value = 'Новая игра. Вы играете чёрными.'
+// --- Лобби ---------------------------------------------------------------
+async function refreshLobby() {
+  try { lobby.value = await api('/api/rooms/') } catch (e) { error.value = e.message }
 }
 
-function click(i, j) {
-  if (state.finished) return
-  error.value = ''
-  try {
-    Object.assign(state, placeStone(state, i, j, humanColor))
-    // автоматический пас "противника" - чтобы партия шла в одиночку
-    if (!state.finished) Object.assign(state, pass(state, WHITE))
-  } catch (e) {
-    error.value = e.message
-  }
-}
-
-function doPass() {
-  try {
-    Object.assign(state, pass(state, humanColor))
-    if (state.finished) finishGame()
-  } catch (e) {
-    error.value = e.message
-  }
-}
-
-async function saveGame() {
+async function createRoom() {
   busy.value = true
+  error.value = ''
   try {
-    await api('/api/results/', {
-      method: 'POST',
-      body: { ...snapshot(), is_completed: state.finished },
-    })
-    message.value = 'Игра сохранена на сервере'
+    const data = await api('/api/rooms/', { method: 'POST' })
+    enterRoom(data.code)
+    await pollRoom()
   } catch (e) {
     error.value = e.status === 401 ? 'Нужен вход в аккаунт' : e.message
-  } finally {
-    busy.value = false
-  }
+  } finally { busy.value = false }
 }
 
-async function loadGame() {
+async function joinRoom(code) {
   busy.value = true
+  error.value = ''
   try {
-    const data = await api('/api/results/latest/')
-    Object.assign(state, {
-      level: data.level,
-      board: data.game_state.board,
-      turn: data.game_state.turn,
-      captures: data.game_state.captures,
-      passes: data.game_state.passes ?? 0,
-      finished: data.game_state.finished ?? data.is_completed,
-    })
-    timePlayed.value = data.time_played
-    message.value = 'Загружено последнее сохранение'
+    await api(`/api/rooms/${code}/join/`, { method: 'POST' })
+    enterRoom(code)
+    await pollRoom()
   } catch (e) {
-    error.value = e.status === 404 ? 'Сохранений нет' : e.message
-  } finally {
-    busy.value = false
-  }
+    error.value = e.status === 401 ? 'Нужен вход в аккаунт' : e.message
+  } finally { busy.value = false }
 }
 
-function snapshot() {
-  return {
-    game_state: {
-      board: state.board, turn: state.turn, captures: state.captures,
-      passes: state.passes, finished: state.finished,
-    },
-    score: myScore.value,
-    level: state.level,
-    time_played: timePlayed.value,
-  }
-}
-
-/** Завершение партии: отправляем результат - попадёт в лидерборд. */
-async function finishGame() {
-  message.value = 'Игра завершена'
+async function pollRoom() {
   try {
-    await api('/api/results/', {
-      method: 'POST',
-      body: { ...snapshot(), is_completed: true },
-    })
-    message.value = 'Результат записан в таблицу лидеров'
-  } catch { /* не авторизован - результат не отправлен */ }
+    room.data = await api(`/api/rooms/${room.code}/`)
+    if (room.data.status === 'playing' && !room.data.you) {
+      // наблюдатель - просто смотрит
+    }
+  } catch (e) {
+    if (e.status === 404) { leaveRoom(); refreshLobby() }
+  }
 }
 
-function resign() {
-  state.finished = true
-  finishGame()
+// --- Партия ---------------------------------------------------------------
+const board = computed(() => room.data?.board || [])
+const finished = computed(() => !!room.data?.finished)
+const yourTurn = computed(() => {
+  if (!room.data || finished.value) return false
+  if (!room.data.you) return false
+  return (room.data.you === 'black') === (room.data.turn === 1)
+})
+
+const stoneOf = computed(() => (room.data?.you === 'black' ? 1 : 2))
+
+async function click(i, j) {
+  if (!yourTurn.value) return
+  error.value = ''
+  try {
+    room.data = await api(`/api/rooms/${room.code}/move/`, {
+      method: 'POST', body: { i, j },
+    })
+  } catch (e) { error.value = e.message }
 }
+
+async function doPass() {
+  error.value = ''
+  try {
+    room.data = await api(`/api/rooms/${room.code}/pass_move/`, { method: 'POST' })
+  } catch (e) { error.value = e.message }
+}
+
+async function doResign() {
+  error.value = ''
+  try {
+    room.data = await api(`/api/rooms/${room.code}/resign/`, { method: 'POST' })
+  } catch (e) { error.value = e.message }
+}
+
+function backToLobby() {
+  leaveRoom()
+  message.value = ''
+  refreshLobby()
+}
+
+const statusText = computed(() => {
+  const d = room.data
+  if (!d) return ''
+  if (d.status === 'waiting')
+    return `Ожидание соперника... Код комнаты: ${d.code} — передайте его противнику`
+  if (d.status === 'finished') return 'Партия завершена'
+  if (!d.you) return 'Наблюдение'
+  return yourTurn.value ? 'Ваш ход' : 'Ход соперника...'
+})
 </script>
 
 <template>
-  <div style="display:flex; gap: 20px; flex-wrap: wrap">
+  <!-- ===== Лобби ===== -->
+  <div v-if="!room.code" class="card" style="max-width: 480px">
+    <h2>Комнаты</h2>
+    <p>
+      <button class="primary" :disabled="busy" @click="createRoom">
+        Создать комнату (вы — чёрные)
+      </button>
+    </p>
+    <p>
+      <input v-model="joinCode" placeholder="Код комнаты" maxlength="4"
+             style="text-transform: uppercase">
+      <button :disabled="busy || !joinCode" @click="joinRoom(joinCode.toUpperCase())">
+        Войти по коду
+      </button>
+    </p>
+
+    <h3>Открытые комнаты</h3>
+    <p v-if="!lobby.waiting.length" class="muted">Нет комнат в ожидании соперника.</p>
+    <table v-else>
+      <tr><th>Код</th><th>Создал</th><th></th></tr>
+      <tr v-for="r in lobby.waiting" :key="r.code">
+        <td>{{ r.code }}</td>
+        <td>{{ r.black }}</td>
+        <td><button @click="joinRoom(r.code)">Войти (белые)</button></td>
+      </tr>
+    </table>
+
+    <p class="error" v-if="error">{{ error }}</p>
+  </div>
+
+  <!-- ===== Партия ===== -->
+  <div v-else style="display:flex; gap: 20px; flex-wrap: wrap">
     <table class="go-board">
-      <tr v-for="(row, i) in state.board" :key="i">
-        <td v-for="(cell, j) in row" :key="j" class="playable"
-            @click="click(i, j)">
+      <tr v-for="(row, i) in board" :key="i">
+        <td v-for="(cell, j) in row" :key="j"
+            :class="{ playable: yourTurn && !cell }" @click="click(i, j)">
           <div v-if="cell" class="stone" :class="cell === 1 ? 'black' : 'white'"></div>
         </td>
       </tr>
     </table>
 
-    <div class="card" style="min-width: 240px">
-      <p><b>Уровень:</b>
-        <select v-model="state.level" @change="newGame">
-          <option value="easy">Лёгкий</option>
-          <option value="medium">Средний</option>
-          <option value="hard">Сложный</option>
-        </select>
+    <div class="card" style="min-width: 250px">
+      <p><b>Комната:</b> {{ room.code }}</p>
+      <p>
+        <span class="stone black" style="display:inline-block; vertical-align:middle"></span>
+        {{ room.data?.black || '...' }} (чёрные)
+        против
+        <span class="stone white" style="display:inline-block; vertical-align:middle"></span>
+        {{ room.data?.white || '...' }} (белые)
       </p>
-      <p><b>Ваши очки:</b> {{ myScore }} (захвачено камней)</p>
-      <p><b>Захваты:</b> чёрные {{ state.captures.b }} : {{ state.captures.w }} белые</p>
-      <p><b>Время:</b> {{ Math.floor(timePlayed / 60) }}:{{ String(timePlayed % 60).padStart(2, '0') }}</p>
-      <p v-if="state.finished" class="muted">Партия завершена (два паса / сдаться)</p>
-
+      <p><b>{{ statusText }}</b></p>
+      <p v-if="room.data?.you">
+        <b>Вы:</b> {{ room.data.you === 'black' ? 'чёрные' : 'белые' }}
+        <span v-if="!finished"> — ваши захваты: {{ room.data.you === 'black' ? room.data.captures.b : room.data.captures.w }}</span>
+      </p>
       <p class="error" v-if="error">{{ error }}</p>
       <p class="muted" v-if="message">{{ message }}</p>
 
-      <p>
-        <button class="primary" :disabled="busy" @click="saveGame">Сохранить</button>
-        <button :disabled="busy" @click="loadGame">Продолжить</button>
+      <p v-if="!finished && room.data?.you">
+        <button class="primary" :disabled="!yourTurn" @click="doPass">Пас</button>
+        <button @click="doResign">Сдаться</button>
       </p>
-      <p>
-        <button :disabled="state.finished" @click="doPass">Пас</button>
-        <button :disabled="state.finished" @click="resign">Сдаться</button>
-        <button @click="newGame">Новая игра</button>
+      <p v-if="finished" class="muted">
+        Итог по захватам: чёрные {{ room.data?.captures.b }} : {{ room.data?.captures.w }} белые.
+        Результаты записаны в таблицу лидеров.
       </p>
-      <p class="muted">Для сохранения и попадания в таблицу лидеров войдите в аккаунт.</p>
+      <p><button @click="backToLobby">В лобби</button></p>
     </div>
   </div>
 </template>

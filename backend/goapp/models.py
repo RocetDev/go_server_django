@@ -6,6 +6,8 @@ created_at / updated_at (требование задания).
 from django.contrib.auth.models import User
 from django.db import models
 
+from goapp import go_rules
+
 
 class TimeStampedModel(models.Model):
     """Абстрактная базовая модель с временными метками."""
@@ -55,6 +57,39 @@ class GameResult(TimeStampedModel):
 
     def __str__(self):
         return f'{self.user.username}: {self.score} ({self.level})'
+
+
+class Room(TimeStampedModel):
+    """Комната мультиплеера.
+
+    Создатель комнаты играет чёрными, второй участник, зашедший в
+    комнату, — белыми; после этого партия начинается. Ходы ходят
+    через сервер (move/pass), состояние доски хранится в game_state.
+    По завершении партии для обоих игроков создаются записи
+    GameResult и они попадают в таблицу лидеров.
+    """
+
+    STATUSES = [
+        ('waiting', 'Ожидание соперника'),
+        ('playing', 'Идёт игра'),
+        ('finished', 'Завершена'),
+    ]
+
+    code = models.CharField(max_length=6, unique=True)
+    black = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='black_rooms',
+        null=True, blank=True,
+    )
+    white = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='white_rooms',
+        null=True, blank=True,
+    )
+    status = models.CharField(max_length=10, choices=STATUSES,
+                              default='waiting')
+    game_state = models.JSONField(default=go_rules.create_game_state)
+
+    def __str__(self):
+        return f'Комната {self.code} ({self.status})'
 
 
 class ChatMessage(TimeStampedModel):

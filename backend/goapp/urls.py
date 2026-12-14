@@ -9,6 +9,8 @@ from goapp import views
 
 router = DefaultRouter()
 router.register('results', views.GameResultViewSet, basename='results')
+# комнаты: basename обязателен, т.к. ViewSet без queryset
+router.register('rooms', views.RoomViewSet, basename='rooms')
 
 urlpatterns = [
     # аутентификация (JWT)

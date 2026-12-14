@@ -6,14 +6,19 @@
   - авторизованный (JWT):    профиль, сохранение/загрузка игры, POST чата
   - администратор:           всё через /admin/
 """
+import secrets
+import string
+
 from django.contrib.auth.models import User
+from django.db.models import Q
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from goapp.models import ChatMessage, GameResult, UserProfile
+from goapp import go_rules
+from goapp.models import ChatMessage, GameResult, Room, UserProfile
 from goapp.serializers import (
     ChatMessageSerializer,
     GameResultSerializer,
@@ -115,6 +120,186 @@ class LeaderboardView(APIView):
                 'date_achieved': r.created_at,
             })
         return Response(data)
+
+
+# --- Комнаты мультиплеера ---------------------------------------------------------
+def _room_payload(room, user):
+    """Полное состояние комнаты для опроса клиентами."""
+    your_color = None
+    if user.is_authenticated:
+        if room.black_id == user.id:
+            your_color = 'black'
+        elif room.white_id == user.id:
+            your_color = 'white'
+    return {
+        'code': room.code,
+        'status': room.status,
+        'black': room.black.username if room.black_id else None,
+        'white': room.white.username if room.white_id else None,
+        'you': your_color,
+        **room.game_state,
+    }
+
+
+def _finish_room(room):
+    """Записывает результаты обоих игроков в таблицу лидеров."""
+    room.status = 'finished'
+    room.save()
+    gs = room.game_state
+    for user, color, key in (
+        (room.black, go_rules.BLACK, 'b'),
+        (room.white, go_rules.WHITE, 'w'),
+    ):
+        if user:
+            GameResult.objects.create(
+                user=user,
+                game_state=gs,
+                score=gs['captures'][key],
+                level='easy',
+                is_completed=True,
+            )
+
+
+class RoomViewSet(viewsets.GenericViewSet):
+    """Комнаты: создание, список открытых, вход, ходы, пас, сдаться.
+
+    POST /api/rooms/                  — создать (создатель = чёрные)
+    GET  /api/rooms/?status=waiting   — список открытых комнат (лобби)
+    GET  /api/rooms/<code>/           — состояние (можно смотреть гостям)
+    POST /api/rooms/<code>/join/      — стать белыми и начать игру
+    POST /api/rooms/<code>/move/      — ход {"i": 3, "j": 4}
+    POST /api/rooms/<code>/pass/      — пас (два паса подряд = конец)
+    POST /api/rooms/<code>/resign/    — сдаться
+    """
+
+    permission_classes = [AllowAny]
+
+    def create(self, request):
+        if not request.user.is_authenticated:
+            return Response({'detail': 'Нужен вход в аккаунт'},
+                            status=status.HTTP_401_UNAUTHORIZED)
+        # короткий уникальный код комнаты
+        while True:
+            code = ''.join(
+                secrets.choice(string.ascii_uppercase + string.digits)
+                for _ in range(4)
+            )
+            if not Room.objects.filter(code=code).exists():
+                break
+        room = Room.objects.create(
+            code=code,
+            black=request.user,
+            game_state=go_rules.create_game_state(),
+        )
+        return Response(_room_payload(room, request.user),
+                        status=status.HTTP_201_CREATED)
+
+    def list(self, request):
+        """Лобби: открытые комнаты (жду соперника) + мои активные."""
+        waiting = Room.objects.filter(status='waiting').select_related('black')
+        mine = []
+        if request.user.is_authenticated:
+            mine = Room.objects.filter(
+                status__in=['waiting', 'playing'],
+            ).filter(Q(black=request.user) | Q(white=request.user))
+        return Response({
+            'waiting': [
+                {'code': r.code, 'black': r.black.username} for r in waiting
+            ],
+            'mine': _room_payload(mine.first(), request.user)
+            if mine else None,
+        })
+
+    def retrieve(self, request, pk=None):
+        try:
+            room = Room.objects.select_related('black', 'white').get(code=pk)
+        except Room.DoesNotExist:
+            return Response({'detail': 'Комната не найдена'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(_room_payload(room, request.user))
+
+    @action(detail=True, methods=['post'])
+    def join(self, request, pk=None):
+        try:
+            room = Room.objects.select_related('black', 'white').get(code=pk)
+        except Room.DoesNotExist:
+            return Response({'detail': 'Комната не найдена'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if not request.user.is_authenticated:
+            return Response({'detail': 'Нужен вход в аккаунт'},
+                            status=status.HTTP_401_UNAUTHORIZED)
+        if room.status != 'waiting':
+            return Response({'detail': 'В комнате уже играют'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if room.black_id == request.user.id:
+            return Response(_room_payload(room, request.user))
+        room.white = request.user
+        room.status = 'playing'
+        room.save()
+        return Response(_room_payload(room, request.user))
+
+    @action(detail=True, methods=['post'])
+    def move(self, request, pk=None):
+        room = self._get_player_room(request, pk)
+        if isinstance(room, Response):
+            return room
+        color = go_rules.BLACK if room.black_id == request.user.id \
+            else go_rules.WHITE
+        try:
+            i, j = int(request.data['i']), int(request.data['j'])
+            room.game_state = go_rules.place_stone(room.game_state, i, j, color)
+        except (KeyError, TypeError, ValueError) as e:
+            return Response({'detail': str(e)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        room.save()
+        return Response(_room_payload(room, request.user))
+
+    @action(detail=True, methods=['post'])
+    def pass_move(self, request, pk=None):
+        """Пас. URL: POST /api/rooms/<code>/pass_move/"""
+        room = self._get_player_room(request, pk)
+        if isinstance(room, Response):
+            return room
+        color = go_rules.BLACK if room.black_id == request.user.id \
+            else go_rules.WHITE
+        try:
+            room.game_state = go_rules.do_pass(room.game_state, color)
+        except ValueError as e:
+            return Response({'detail': str(e)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if room.game_state['finished']:
+            _finish_room(room)
+        else:
+            room.save()
+        return Response(_room_payload(room, request.user))
+
+    @action(detail=True, methods=['post'])
+    def resign(self, request, pk=None):
+        room = self._get_player_room(request, pk)
+        if isinstance(room, Response):
+            return room
+        room.game_state['finished'] = True
+        _finish_room(room)
+        return Response(_room_payload(room, request.user))
+
+    def _get_player_room(self, request, code):
+        """Возвращает комнату, если запрос идёт от её участника,
+        иначе Response с ошибкой."""
+        if not request.user.is_authenticated:
+            return Response({'detail': 'Нужен вход в аккаунт'},
+                            status=status.HTTP_401_UNAUTHORIZED)
+        try:
+            room = Room.objects.get(code=code)
+        except Room.DoesNotExist:
+            return Response({'detail': 'Комната не найдена'},
+                            status=status.HTTP_404_NOT_FOUND)
+        if request.user.id not in (room.black_id, room.white_id):
+            return Response({'detail': 'Вы не участник этой комнаты'},
+                            status=status.HTTP_403_FORBIDDEN)
+        if room.status != 'playing':
+            return Response({'detail': 'Игра не идёт'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return room
 
 
 # --- Чат ------------------------------------------------------------------------
