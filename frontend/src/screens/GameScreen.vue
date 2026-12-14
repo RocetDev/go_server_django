@@ -9,6 +9,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api.js'
 import { room, enterRoom, leaveRoom } from '../room.js'
+import GoBoard from '../components/GoBoard.vue'
 
 const lobby = ref({ waiting: [], mine: null })
 const joinCode = ref('')
@@ -151,14 +152,7 @@ const statusText = computed(() => {
 
   <!-- ===== Партия ===== -->
   <div v-else style="display:flex; gap: 20px; flex-wrap: wrap">
-    <table class="go-board">
-      <tr v-for="(row, i) in board" :key="i">
-        <td v-for="(cell, j) in row" :key="j"
-            :class="{ playable: yourTurn && !cell }" @click="click(i, j)">
-          <div v-if="cell" class="stone" :class="cell === 1 ? 'black' : 'white'"></div>
-        </td>
-      </tr>
-    </table>
+    <GoBoard :board="board" @place="click" />
 
     <div class="card" style="min-width: 250px">
       <p><b>Комната:</b> {{ room.code }}</p>
