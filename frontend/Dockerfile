@@ -7,10 +7,9 @@ COPY . .
 # в контейнере собираем в dist/ (локально по умолчанию - backend/static)
 RUN VITE_OUT_DIR=dist VITE_BASE=/ npm run build
 
-# --- Этап 2: раздача статики и прокси на backend ------------------------------
-FROM node:20-alpine
-WORKDIR /app
-COPY --from=build /app/dist ./dist
-COPY server.js .
+# --- Этап 2: раздача статики nginx'ом -----------------------------------------
+# Контейнер полностью независим от backend: только файлы из dist/.
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
-CMD ["node", "server.js"]

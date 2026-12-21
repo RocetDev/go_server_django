@@ -6,3 +6,4 @@ openpyxl
 gunicorn
 whitenoise
 pillow
+django-cors-headers

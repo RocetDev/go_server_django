@@ -3,6 +3,13 @@
  * Хранит токены в localStorage, при 401 пробует обновить access-токен.
  */
 
+// Адрес backend-контейнера. Фронтенд и бэкенд — разные контейнеры на разных
+// портах, поэтому берём hostname из адресной строки страницы: если сайт
+// открыт на localhost — API на localhost:8000, если по IP из локальной
+// сети — на http://<этот же IP>:8000. Можно переопределить при сборке:
+// VITE_API_URL=http://... npm run build
+export const API_BASE = import.meta.env.VITE_API_URL || `http://${location.hostname}:8000`
+
 const ACCESS_KEY = 'go_access'
 const REFRESH_KEY = 'go_refresh'
 
@@ -27,7 +34,7 @@ export async function api(path, { method = 'GET', body, form = false } = {}) {
   if (getAccess()) headers['Authorization'] = `Bearer ${getAccess()}`
   if (body && !form) headers['Content-Type'] = 'application/json'
 
-  let resp = await fetch(path, {
+  let resp = await fetch(API_BASE + path, {
     method,
     headers,
     body: form ? body : body ? JSON.stringify(body) : undefined,
@@ -38,7 +45,7 @@ export async function api(path, { method = 'GET', body, form = false } = {}) {
     const ok = await refreshTokens()
     if (ok) {
       headers['Authorization'] = `Bearer ${getAccess()}`
-      resp = await fetch(path, {
+      resp = await fetch(API_BASE + path, {
         method, headers,
         body: form ? body : body ? JSON.stringify(body) : undefined,
       })
@@ -62,7 +69,7 @@ export class ApiError extends Error {
 
 async function refreshTokens() {
   try {
-    const resp = await fetch('/api/auth/refresh/', {
+    const resp = await fetch(API_BASE + '/api/auth/refresh/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh: getRefresh() }),

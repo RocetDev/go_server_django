@@ -1,4 +1,4 @@
-"""Сериализаторы DRF."""
+"""Сериализаторы DRF: описывают, какие поля модели отдаём/принимаем."""
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
@@ -6,33 +6,33 @@ from goapp.models import ChatMessage, GameResult, UserProfile
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
-    """Профиль: свои данные — чтение и редактирование."""
+    """Свой профиль: чтение и редактирование."""
 
     username = serializers.CharField(source='user.username', read_only=True)
-
-    def get_avatar(self, obj):
-        """Относительный путь к аватару (/media/...).
-
-        Абсолютный URL (с host из запроса) ломает картинку, когда сайт
-        открывают не с localhost, а по IP из локальной сети: браузер
-        искал бы файл на 'localhost' и показывал битую ссылку.
-        """
-        if not obj.avatar:
-            return None
-        url = obj.avatar.url
-        # гарантируем ведущий слэш: '/media/...' (работает с любого хоста)
-        return url if url.startswith('/') else '/' + url
-
-    avatar = serializers.SerializerMethodField()
+    # записываемое поле: файл можно загрузить через PATCH (multipart-form)
+    avatar = serializers.ImageField(required=False)
 
     class Meta:
         model = UserProfile
         fields = ['id', 'username', 'avatar', 'bio', 'date_of_birth']
         read_only_fields = ['id', 'username']
 
+    def to_representation(self, instance):
+        """GET: avatar отдаём полным URL (http://<хост>:8000/media/...).
+
+        Фронтенд и backend — разные контейнеры, браузер грузит картинки
+        напрямую с backend, поэтому относительного '/media/...' мало —
+        нужен абсолютный адрес, собранный из запроса к API.
+        """
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if data.get('avatar') and request is not None:
+            data['avatar'] = request.build_absolute_uri(instance.avatar.url)
+        return data
+
 
 class PublicProfileSerializer(serializers.ModelSerializer):
-    """Публичный профиль другого игрока: без лишних данных, только юзер."""
+    """Публичный профиль другого игрока: минимум полей."""
 
     username = serializers.CharField(source='user.username', read_only=True)
 
@@ -49,11 +49,8 @@ class RegisterSerializer(serializers.ModelSerializer):
         fields = ['username', 'password']
 
     def create(self, validated_data):
-        # set_password сохраняет пароль в виде хеша (PBKDF2)
-        return User.objects.create_user(
-            username=validated_data['username'],
-            password=validated_data['password'],
-        )
+        # create_user сохраняет пароль в виде хеша
+        return User.objects.create_user(**validated_data)
 
 
 class GameResultSerializer(serializers.ModelSerializer):
@@ -61,10 +58,8 @@ class GameResultSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GameResult
-        fields = [
-            'id', 'username', 'game_state', 'score', 'level',
-            'time_played', 'is_completed', 'created_at',
-        ]
+        fields = ['id', 'username', 'game_state', 'score', 'level',
+                  'time_played', 'is_completed', 'created_at']
         read_only_fields = ['id', 'username', 'created_at']
 
 

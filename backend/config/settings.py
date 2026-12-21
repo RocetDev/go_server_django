@@ -5,6 +5,7 @@
 один и тот же код работал и в docker-compose, и локально.
 """
 from pathlib import Path
+import datetime
 import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -23,6 +24,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     # сторонние
+    'corsheaders',   # CORS: фронтенд и API на разных контейнерах/портах
     'rest_framework',
     # наше приложение
     'goapp',
@@ -30,7 +32,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    # whitenoise раздаёт статику (собранный Vue-фронтенд) без nginx в dev
+    'corsheaders.middleware.CorsMiddleware',  # CORS-заголовки (до CommonMiddleware)
+    # whitenoise раздаёт статику админки и DRF без nginx
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -115,29 +118,31 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Сколько последних сообщений хранит/отдаёт общий чат (настраиваемый параметр)
 CHAT_HISTORY_LIMIT = 500
 
-# ---------------------------------------------------------------------------
-# CSRF-доверенные origins: нужны для POST-форм (например, вход в админку),
-# когда сайт открывают не с localhost, а по IP из локальной сети.
-# IP определяется автоматически, дополнительно можно передать через
-# переменную окружения CSRF_TRUSTED_ORIGINS (через запятую).
-# ---------------------------------------------------------------------------
-_extra_origins = [
+
+CSRF_TRUSTED_ORIGINS = [
     o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
     if o.strip()
 ]
 try:
     import socket
     _s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    _s.connect(('8.8.8.8', 80))          # не отправляет пакетов, только маршрутизация
+    _s.connect(('8.8.8.8', 80))  # пакет не отправляется, только узнаём свой IP
     _lan_ip = _s.getsockname()[0]
     _s.close()
-    # 8080 - фронтенд через nginx в docker, 8000 - runserver без docker
-    _extra_origins += [f'http://{_lan_ip}:8080', f'http://{_lan_ip}:8000']
+    # 8080 — фронтенд через nginx в docker, 8000 — runserver без docker
+    CSRF_TRUSTED_ORIGINS += [f'http://{_lan_ip}:8080', f'http://{_lan_ip}:8000']
 except OSError:
-    pass
-CSRF_TRUSTED_ORIGINS = _extra_origins or [
-    'http://localhost:8080', 'http://127.0.0.1:8080',
-]
+    CSRF_TRUSTED_ORIGINS = [
+        'http://localhost:8080', 'http://127.0.0.1:8080',   # фронтенд
+        'http://localhost:8000', 'http://127.0.0.1:8000',   # API и админка
+    ]
+
+# ---------------------------------------------------------------------------
+# CORS: фронтенд и backend — разные контейнеры (nginx на 8080, API на 8000),
+# браузер ходит в них напрямую, поэтому нужны CORS-заголовки. Для учебного
+# проекта разрешаем любые источники; в продакшене список стоит сузить.
+# ---------------------------------------------------------------------------
+CORS_ALLOW_ALL_ORIGINS = True
 
 # --- Django REST Framework ---------------------------------------------------
 REST_FRAMEWORK = {
@@ -151,7 +156,7 @@ REST_FRAMEWORK = {
 
 # --- JWT (SimpleJWT) ----------------------------------------------------------
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': __import__('datetime').timedelta(hours=1),
-    'REFRESH_TOKEN_LIFETIME': __import__('datetime').timedelta(days=7),
+    'ACCESS_TOKEN_LIFETIME': datetime.timedelta(hours=1),
+    'REFRESH_TOKEN_LIFETIME': datetime.timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
 }

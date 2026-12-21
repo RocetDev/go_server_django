@@ -31,16 +31,21 @@
 docker compose up --build
 ```
 
-Три контейнера; nginx не используется:
+Три независимых контейнера (frontend и backend не связаны между собой):
 
 - `db` — PostgreSQL;
-- `backend` — Django (API, админка, статику админки раздаёт whitenoise);
-- `frontend` — собранный Vue, раздаёт его крошечный node-сервер
-  (`server.js`, без зависимостей), он же проксирует `/api`, `/admin`,
-  `/media`, `/static` на backend.
+- `backend` — Django: API и админка на порту **8000** (статику админки
+  раздаёт whitenoise, аватарки — из media/);
+- `frontend` — nginx раздаёт **только** собранный Vue на порту **8080**.
+
+Браузер ходит в каждый контейнер напрямую: страница грузится с :8080,
+а все запросы API фронтенд отправляет на `http://<хост>:8000`
+(адрес вычисляется в `src/api.js` из адресной строки). Запросы с другого
+порта разрешены настройкой CORS (`django-cors-headers`).
 
 - Игра: http://localhost:8080
-- Админка: http://localhost:8080/admin/
+- API: http://localhost:8000/api/
+- Админка: http://localhost:8000/admin/
 
 ## Запуск без Docker (для разработки)
 
@@ -66,10 +71,11 @@ hostname -I                        # узнать свой IP, например 
 # на другом устройстве открыть: http://192.168.1.5:8080
 ```
 
-Ничего дополнительно настраивать не нужно: Django получает корректный
-заголовок `Host` (CSRF-проверка админки проходит), а LAN-адрес автоматически
-добавляется в `CSRF_TRUSTED_ORIGINS`. Если порт 8080 закрыт файрволом,
-откройте его: `sudo ufw allow 8080/tcp`.
+Ничего дополнительно настраивать не нужно: фронтенд сам вычисляет адрес
+API по адресной строке (`http://<IP>:8000`), а LAN-адрес автоматически
+добавляется в `CSRF_TRUSTED_ORIGINS`. Если порты закрыты файрволом,
+откройте их: `sudo ufw allow 8080/tcp && sudo ufw allow 8000/tcp`
+(8080 — игра, 8000 — API/админка).
 
 При запуске без Docker используйте: `uv run python backend/manage.py
 runserver 0.0.0.0:8000` — тогда игра доступна по `http://<IP>:8000`.
@@ -78,8 +84,9 @@ runserver 0.0.0.0:8000` — тогда игра доступна по `http://<I
 
 ```
 backend/          Django: config/ (настройки), goapp/ (модели, API, админка)
-frontend/         Vue 3 + Vite: экраны игры, сервер.js для раздачи и прокси
-docker-compose.yml  PostgreSQL + backend + frontend (3 контейнера)
+frontend/         Vue 3 + Vite: экраны игры; в Docker собирается и
+                  раздаётся nginx'ом (только статика)
+docker-compose.yml  PostgreSQL + backend (API, :8000) + frontend (:8080)
 ```
 
 ## Модели данных

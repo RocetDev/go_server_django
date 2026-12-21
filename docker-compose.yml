@@ -25,20 +25,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    expose:
-      - "8000"
+    # backend торчит наружу сам: браузер ходит в API/админку напрямую
+    ports:
+      - "8000:8000"
     volumes:
       - media:/app/media
 
   frontend:
     build: ./frontend
-    environment:
-      BACKEND_URL: http://backend:8000
+    # nginx раздаёт ТОЛЬКО собранный Vue; ни с backend'ом, ни с db он не связан
     ports:
-      # единая точка входа: статику отдаёт node, /api проксируется на Django
       - "8080:80"
-    depends_on:
-      - backend
 
 volumes:
   pgdata:
